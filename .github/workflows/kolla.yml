@@ -1,0 +1,33 @@
+name: Kolla
+
+# Att repot går att läsa: tak, projektlista, länkar och hemligheter.
+# Repot tillåter bara egna actions (local_only), så koden hämtas med git i stället
+# för med actions/checkout. Med den vanliga vägen startar jobbet inte alls.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kolla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Hämta koden
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          basic=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::$basic"
+          git -c http.extraheader="AUTHORIZATION: basic $basic" fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+      - name: Proven för kontrollen
+        run: python3 -m unittest discover -s tester
+      - name: Kontrollen
+        run: python3 verktyg/kolla.py
